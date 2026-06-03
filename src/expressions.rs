@@ -151,6 +151,18 @@ fn estimate_median(inputs: &[Series]) -> PolarsResult<Series> {
     }
 }
 
+#[polars_expr(output_type=Float64)]
+fn centroid_stdev(inputs: &[Series]) -> PolarsResult<Series> {
+    let tdigest = parse_tdigest(inputs);
+    if tdigest.is_empty() {
+        let v: &[Option<f64>] = &[None];
+        Ok(Series::new("", v))
+    } else {
+        let ans = tdigest.centroid_standard_deviation();
+        Ok(Series::new("", vec![ans]))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

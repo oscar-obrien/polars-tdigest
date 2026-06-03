@@ -581,12 +581,56 @@ impl TDigest {
         self.find_median_between_centroids()
             .unwrap_or(self.estimate_quantile(0.5))
     }
+
+    /// Population stdev treating each centroid as a point mass at ``mean`` with ``weight``.
+    ///
+    /// ``sqrt(Σ w_i (m_i - μ)² / Σ w_i)``; empty digest returns ``0.0``.
+    pub fn centroid_standard_deviation(&self) -> f64 {
+        if self.centroids.is_empty() {
+            return 0.0;
+        }
+        let mut weight_sum = 0.0;
+        let mut mean = 0.0;
+        for c in &self.centroids {
+            let w = c.weight();
+            mean += w * c.mean();
+            weight_sum += w;
+        }
+        if weight_sum == 0.0 {
+            return 0.0;
+        }
+        mean /= weight_sum;
+        let variance: f64 = self
+            .centroids
+            .iter()
+            .map(|c| {
+                let w = c.weight();
+                let diff = c.mean() - mean;
+                w * diff * diff
+            })
+            .sum::<f64>()
+            / weight_sum;
+        variance.max(0.0).sqrt()
+    }
 }
 
 #[cfg(test)]
 mod tests {
 
     use super::*;
+
+    #[test]
+    fn test_centroid_standard_deviation_two_points() {
+        let centroids = vec![Centroid::new(1.0, 1.0), Centroid::new(3.0, 1.0)];
+        let t = TDigest::new(centroids, 4.0, 2.0, 1.0, 3.0, 100);
+        assert!((t.centroid_standard_deviation() - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn test_centroid_standard_deviation_empty() {
+        let t = TDigest::default();
+        assert_eq!(t.centroid_standard_deviation(), 0.0);
+    }
 
     #[test]
     fn test_centroid_addition_regression() {
